@@ -1,0 +1,42 @@
+// Standalone test deck. No ADE setup required. Run in a new directory.
+// Keep the PDK installed locally. Adapt only this path if necessary.
+simulator lang=spectre
+global 0
+include "gpdk.scs" section=stat
+simulatorOptions options temp=27 reltol=1e-4 iabstol=1e-13 vabstol=1e-7
+subckt cmp_original C VDD VSS Vref Vsig
+    PM0 (a a VDD VDD) pmos1 w=2.0u l=0.18u m=1 as=1.2p ad=1.2p ps=5.2u pd=5.2u
+    PM1 (b a VDD VDD) pmos1 w=2.0u l=0.18u m=1 as=1.2p ad=1.2p ps=5.2u pd=5.2u
+    PM2 (z b VDD VDD) pmos1 w=2.0u l=0.18u m=2 as=1.2p ad=1.2p ps=5.2u pd=5.2u
+    PM3 (q q VDD VDD) pmos1 w=0.4u l=0.18u m=1 as=0.44p ad=0.44p ps=2.8u pd=2.8u
+    PM8 (y z VDD VDD) pmos1 w=2.0u l=0.18u m=1 as=1.2p ad=1.2p ps=5.2u pd=5.2u
+    PM9 (C y VDD VDD) pmos1 w=2.0u l=0.18u m=1 as=1.2p ad=1.2p ps=5.2u pd=5.2u
+    NM0 (a Vref tail VSS) nmos1 w=8.0u l=0.18u m=2 as=4.8p ad=4.8p ps=17.2u pd=17.2u
+    NM1 (b Vsig tail VSS) nmos1 w=8.0u l=0.18u m=2 as=4.8p ad=4.8p ps=17.2u pd=17.2u
+    NM2 (z q VSS VSS) nmos1 w=2.0u l=0.18u m=2 as=1.2p ad=1.2p ps=5.2u pd=5.2u
+    NM3 (tail q VSS VSS) nmos1 w=2.0u l=0.18u m=2 as=1.2p ad=1.2p ps=5.2u pd=5.2u
+    NM4 (q q VSS VSS) nmos1 w=2.0u l=0.18u m=1 as=1.2p ad=1.2p ps=5.2u pd=5.2u
+    NM10 (C y VSS VSS) nmos1 w=2.0u l=0.18u m=1 as=1.2p ad=1.2p ps=5.2u pd=5.2u
+    NM9 (y z VSS VSS) nmos1 w=2.0u l=0.18u m=1 as=1.2p ad=1.2p ps=5.2u pd=5.2u
+ends cmp_original
+
+// D G S B. Both bulks go to VDD. The original core stays intact.
+subckt cmp_low C VDD VSS Vref Vsig
+    Rref (VDD RefX) resistor r=50k
+    Rsig (VDD SigX) resistor r=50k
+    Pref (VSS Vref RefX VDD) pmos1 w=2u l=180n m=1 as=1.2p ad=1.2p ps=5.2u pd=5.2u
+    Psig (VSS Vsig SigX VDD) pmos1 w=2u l=180n m=1 as=1.2p ad=1.2p ps=5.2u pd=5.2u
+    Icore (C VDD VSS RefX SigX) cmp_original
+ends cmp_low
+
+VSUP (vdd 0) vsource dc=1.8 type=dc
+VIN (vin 0) vsource dc=112.5m type=pwl wave=[0 0 100u 1.8 200u 0]
+VREF (vref 0) vsource dc=112.5m type=dc
+Iorig (C_old vdd 0 vref vin) cmp_original
+Ilow (C_new vdd 0 vref vin) cmp_low
+CL1 (C_old 0) capacitor c=20f
+CL2 (C_new 0) capacitor c=20f
+
+saveOptions options save=allpub
+dc1 dc dev=VIN param=dc start=0 stop=1.8 step=500u
+tran1 tran stop=200u maxstep=20n
